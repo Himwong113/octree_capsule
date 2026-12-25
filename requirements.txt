@@ -14,3 +14,7 @@ wget
 cyminiball
 timm
 pandas
+torch
+h5py
+scikit-learn
+visdom

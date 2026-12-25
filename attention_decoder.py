@@ -136,7 +136,6 @@ class project(nn.Module):
                                             self.dp1)
     def forward(self,x):
         #x = torch.permute(x,(0,2,1))
-        print(x.shape)
         return F.softmax( self.projectlayer(x),dim=-1)
 
 
