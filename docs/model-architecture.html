@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OctreeCaps architecture</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f3f6f9;
+    --sheet: #fff;
+    --ink: #10273a;
+    --muted: #4d6375;
+    --line: #cad7e2;
+    --image: #205f9a;
+    --image-bg: #eaf3fc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 1420px; margin: auto; padding: 48px 28px 58px; }
+  header { border-top: 5px solid var(--ink); padding-top: 20px; }
+  h1, h2, p { margin-top: 0; }
+  h1 { font-size: clamp(32px, 5vw, 58px); line-height: 1.07; letter-spacing: -.045em; margin-bottom: 12px; }
+  h2 { font-size: 25px; letter-spacing: -.025em; margin-bottom: 12px; }
+  p { margin-bottom: .65rem; }
+  p:last-child { margin-bottom: 0; }
+  a { color: #185580; text-underline-offset: .2em; }
+  code { font: .9em ui-monospace, monospace; }
+  .lead, .note { color: var(--muted); }
+  .lead { max-width: 67ch; font-size: 17px; margin-bottom: 24px; }
+  .stats { display: grid; gap: 12px; grid-template-columns: repeat(3, 1fr); margin: 0 0 16px; }
+  .stats div { display: flex; flex-direction: column; background: var(--sheet); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .stats dt { color: var(--muted); font-size: 13px; }
+  .stats dd { order: -1; font-size: clamp(22px, 3vw, 34px); font-weight: 750; line-height: 1.25; letter-spacing: -.03em; margin: 0 0 1px; }
+  section { background: var(--sheet); border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-top: 24px; }
+  figure { margin: 0; }
+  .figure-scroll { overflow-x: auto; }
+  .figure-scroll:focus-visible { outline: 2px solid var(--image); outline-offset: 2px; }
+  .figure-scroll img { display: block; width: 100%; height: auto; min-width: 1060px; }
+  figcaption { margin-top: 14px; }
+  .figure-actions { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 14px; }
+  caption { text-align: left; font-weight: 700; padding: 5px 0; }
+  th, td { border-bottom: 1px solid #e1e8ee; text-align: left; padding: 8px 5px; }
+  th[scope="row"] { font-weight: 500; }
+  .numeric { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  th.numeric { white-space: normal; }
+  .sum { font-weight: 700; }
+  aside { background: var(--image-bg); border-left: 3px solid var(--image); padding: 10px 12px; margin-top: 14px; }
+  .note { font-size: 14px; }
+  .source { margin-top: 13px; }
+  @media (max-width: 640px) {
+    main { padding: 28px 14px 36px; }
+    section { padding: 14px; }
+    .stats { gap: 6px; }
+    .stats div { padding: 8px; }
+    .stats dt { font-size: 11px; }
+    .stats dd { font-size: 20px; }
+  }
+  .table-scroll { overflow-x: auto; }
+  .table-scroll table { min-width: 690px; }
+  code { overflow-wrap: anywhere; }
+  @media (max-width: 540px) {
+    .stats { grid-template-columns: 1fr; }
+    .stats div { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; }
+    .stats dd { min-width: 111px; }
+    .stats dt { font-size: 13px; }
+  }
+
+  @media print {
+    body {background: white}
+    main {padding: 24px; display: flex; flex-direction: column}
+    [aria-labelledby="diagram"] {order: 1; break-before: page; margin: 0}
+    .table-scroll table {min-width: 0}
+    section {break-inside: avoid; padding: 12px}
+    .figure-scroll img {min-width: 0}
+    .figure-actions {display: none}
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>OctreeCaps architecture</h1>
+    <p class="intro">How does a point cloud become one object label or thousands of part labels? All three models begin with the same octree. The classifier scores the whole shape. The segmentation models combine shape capsules with an object category to label each point.</p>
+    <dl class="stats" aria-label="Trainable parameter counts">
+      <div><dt>ModelNet40 · v8c classifier</dt><dd>164,097</dd></div>
+      <div><dt>ShapeNetPart · v1 attention decoder</dt><dd>24,115,942</dd></div>
+      <div><dt>ShapeNetPart · v9 XYZ fusion</dt><dd>67,385,468</dd></div>
+    </dl>
+    <p class="note">Trainable parameters measured with the default settings of each entry point, using all categories.</p>
+    <nav class="figure-actions" aria-label="Architecture sections">
+      <a href="#overview">Overview</a>
+      <a href="#diagram">Block diagram</a>
+      <a href="#models">Model files and dimensions</a>
+    </nav>
+  </header>
+
+  <section aria-labelledby="overview">
+    <h2 id="overview">From points to predictions</h2>
+    <figure>
+      <div class="figure-scroll" tabindex="0" role="region" aria-label="Scrollable model overview">
+        <img src="model-overview.svg" width="1460" height="406" alt="The input point cloud becomes 4,681 octree keys. The v8c branch produces 40 scores per shape. The two segmentation paths produce 50 scores per point.">
+      </div>
+      <figcaption>The airplane is a projection of the repository’s <a href="../airplane_0001.ply">8,000-point sample</a>. ShapeNetPart supplies a category label to both segmentation models. The v9 model also takes the original coordinates.</figcaption>
+    </figure>
+    <div class="figure-actions"><a href="model-overview.svg" download>Download overview SVG</a></div>
+  </section>
+
+  <section aria-labelledby="diagram">
+    <h2 id="diagram">OctreeCaps block diagram</h2>
+    <figure>
+      <div class="figure-scroll" tabindex="0" role="region" aria-label="Scrollable layer diagram">
+        <img src="model-architecture.svg" width="1460" height="1286" alt="Six panels trace occupancy, classification, capsule routing, attention, coordinate fusion and supervised losses.">
+      </div>
+      <figcaption>Follow A → B for classification, A → C → E for v1, or A → D → E for v9. Panel F shows the training targets. Dimensions omit the batch axis.</figcaption>
+    </figure>
+    <div class="figure-actions"><a href="model-architecture.svg" download>Download block diagram SVG</a></div>
+    <aside><strong>How v8c reads the octree.</strong> Its four slices start at offset zero and consume 8, 64, 512 and 4,096 entries. This includes the root at the start and leaves the last entry unused. The v9 model splits all five levels at their boundaries. Both models repeat whole slices in key order before reshaping them into grids.</aside>
+  </section>
+
+  <section aria-labelledby="models">
+    <h2 id="models">Model files and dimensions</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th scope="col">Entry point</th><th scope="col">Model</th><th scope="col">Input per shape</th><th scope="col">Output</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><a href="../main_cls.py">main_cls.py</a></th><td><a href="../model_octree_capsule_cls_v8c.py">v8c classifier</a></td><td>1,024 sampled points → octree</td><td>40</td></tr>
+          <tr><th scope="row"><a href="../main_partseg.py">main_partseg.py</a></th><td><a href="../model_octree_partseg_v1.py">v1 segmentation</a></td><td>Octree and 16-way category</td><td>50 × 1,024</td></tr>
+          <tr><th scope="row"><a href="../main_partseg_v2.py">main_partseg_v2.py</a></th><td><a href="../model_octree_partseg_v9.py">v9 segmentation</a></td><td>Octree, category and 2,048 XYZ points</td><td>50 × 2,048</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The v1 decoder projects one score vector per output position. The v9 head multiplies the repeated shape descriptor by the projected coordinates of each input point. A single-category run uses that category’s part count in place of 50.</p>
+    <p class="source">Follow the implementation in <a href="../data.py">octree construction</a>, <a href="../octree_levels.py">level tiling</a>, <a href="../attention_decoder.py">attention decoding</a> and <a href="../util.py">loss calculation</a>.</p>
+  </section>
+</main>
+</body>
+</html>
